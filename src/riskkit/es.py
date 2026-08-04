@@ -1,0 +1,80 @@
+"""Expected shortfall (conditional VaR).
+
+Expected shortfall answers the question VaR leaves open: given that the
+loss exceeds VaR, how bad is it on average? ES is coherent (in particular
+subadditive), which is why the Basel FRTB framework moved the market risk
+capital measure from 99% VaR to 97.5% ES.
+
+Same conventions as :mod:`riskkit.var`: returns are arithmetic returns,
+``alpha`` is the tail probability, and ES is reported as a positive loss
+number. For any fixed alpha and series, ES >= VaR.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy import stats
+
+from riskkit.var import _as_return_array, _validate_alpha
+
+__all__ = ["historical_es", "parametric_es"]
+
+
+def historical_es(returns, alpha: float = 0.05) -> float:
+    """Historical expected shortfall.
+
+    Average of the returns at or below the empirical alpha-quantile,
+    negated to a positive loss. Because it averages the tail beyond the
+    quantile, historical ES is never smaller than historical VaR at the
+    same alpha.
+
+    Parameters
+    ----------
+    returns : array_like
+        Series of arithmetic returns.
+    alpha : float
+        Tail probability (0.025 for 97.5% ES).
+
+    Returns
+    -------
+    float
+        ES as a positive loss fraction.
+    """
+    r = _as_return_array(returns)
+    _validate_alpha(alpha)
+    q = np.quantile(r, alpha)
+    tail = r[r <= q]
+    return float(-tail.mean())
+
+
+def parametric_es(returns, alpha: float = 0.05) -> float:
+    """Closed-form normal expected shortfall from sample moments.
+
+    For returns X ~ N(mu, sigma^2), the expected return conditional on
+    landing in the alpha tail is mu - sigma * phi(z_alpha) / alpha, where
+    phi is the standard normal pdf and z_alpha the alpha-quantile. As a
+    positive loss:
+
+        ES = sigma * phi(z_alpha) / alpha - mu
+
+    mu and sigma are estimated by the sample mean and standard deviation
+    (ddof=1), matching :func:`riskkit.var.parametric_var`.
+
+    Parameters
+    ----------
+    returns : array_like
+        Series of arithmetic returns.
+    alpha : float
+        Tail probability.
+
+    Returns
+    -------
+    float
+        ES as a positive loss fraction.
+    """
+    r = _as_return_array(returns)
+    _validate_alpha(alpha)
+    mu = r.mean()
+    sigma = r.std(ddof=1)
+    z = stats.norm.ppf(alpha)
+    return float(sigma * stats.norm.pdf(z) / alpha - mu)

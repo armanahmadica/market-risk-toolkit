@@ -73,3 +73,7 @@ A fuller demonstration lives in `examples/var_backtest_demo.py`: a synthetic cal
 - Student-t parametric VaR and ES for fat-tailed returns
 - Haas time-between-failures backtest
 - Optional yfinance loader for running the backtests on real return series
+
+## License
+
+MIT — see [LICENSE](LICENSE).

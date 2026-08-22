@@ -42,3 +42,23 @@ def test_es_at_least_var_parametric(alpha):
     var = parametric_var(r, alpha)
     assert es >= var
     assert es > 0 and var > 0
+
+
+def test_historical_es_tail_carries_exactly_alpha_n_observations():
+    rng = np.random.default_rng(13)
+    r = np.sort(rng.normal(0.0, 0.012, 250))
+    # FRTB configuration: alpha * n = 6.25, so the tail is the six worst
+    # returns at full weight plus a quarter of the seventh, for a realized
+    # tail probability of exactly 2.5%.
+    alpha = 0.025
+    expected = -(r[:6].sum() + 0.25 * r[6]) / 6.25
+    assert historical_es(r, alpha) == pytest.approx(expected, rel=1e-12)
+    # Equal-weighting seven observations is a 2.8% tail, a wider average
+    # that reports a smaller loss.
+    assert historical_es(r, alpha) > -r[:7].mean()
+
+
+def test_historical_es_reduces_to_tail_mean_when_alpha_n_is_integer():
+    rng = np.random.default_rng(17)
+    r = np.sort(rng.normal(0.0, 0.012, 400))
+    assert historical_es(r, alpha=0.025) == pytest.approx(-r[:10].mean(), rel=1e-12)

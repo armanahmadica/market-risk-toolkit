@@ -23,10 +23,23 @@ __all__ = ["historical_es", "parametric_es"]
 def historical_es(returns, alpha: float = 0.05) -> float:
     """Historical expected shortfall.
 
-    Average of the returns at or below the empirical alpha-quantile,
-    negated to a positive loss. Because it averages the tail beyond the
-    quantile, historical ES is never smaller than historical VaR at the
-    same alpha.
+    Averages the worst alpha * n returns and negates to a positive loss.
+    The tail rarely holds a whole number of observations, so the last one
+    enters at fractional weight: with s the sorted returns, m = alpha * n
+    and k = floor(m),
+
+        ES = -( sum(s[:k]) + (m - k) * s[k] ) / m
+
+    This reduces to the plain mean of the k worst returns whenever
+    alpha * n is an integer. The interpolation is what keeps the realized
+    tail probability equal to alpha at the sample sizes supervisors
+    actually use: at the FRTB configuration (n = 250, alpha = 0.025) the
+    tail is 6.25 observations, and equal-weighting 7 of them instead would
+    put the realized probability at 2.8% and roughly double the
+    small-sample downward bias against Acerbi-Tasche.
+
+    Because it averages the tail beyond the quantile, historical ES is
+    never smaller than historical VaR at the same alpha.
 
     Parameters
     ----------
@@ -42,9 +55,11 @@ def historical_es(returns, alpha: float = 0.05) -> float:
     """
     r = _as_return_array(returns)
     _validate_alpha(alpha)
-    q = np.quantile(r, alpha)
-    tail = r[r <= q]
-    return float(-tail.mean())
+    s = np.sort(r)
+    n = s.size
+    m = alpha * n
+    k = min(int(np.floor(m)), n - 1)
+    return float(-(s[:k].sum() + (m - k) * s[k]) / m)
 
 
 def parametric_es(returns, alpha: float = 0.05) -> float:

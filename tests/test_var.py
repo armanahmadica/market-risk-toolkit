@@ -56,3 +56,27 @@ def test_invalid_alpha_rejected():
         parametric_var(r, alpha=1.0)
     with pytest.raises(ValueError):
         monte_carlo_var(0.0, 0.01, alpha=-0.05)
+
+
+def test_cornish_fisher_rejects_sample_outside_domain_of_validity():
+    rng = np.random.default_rng(0)
+    r = rng.normal(0.0004, 0.01, 500)
+    # One crash day in a two-year window: -20% is extreme but not contrived
+    # (the S&P 500 lost 11.98% on 2020-03-16). Skew and kurtosis this large
+    # push the expansion past the Maillard monotonicity bound, where it used
+    # to return a negative "loss" at alpha = 0.10.
+    r[100] = -0.20
+    assert stats.skew(r) < -5.0
+    assert stats.kurtosis(r) > 50.0
+    with pytest.raises(ValueError, match="domain of validity"):
+        parametric_var(r, alpha=0.10, modified=True)
+
+
+def test_cornish_fisher_var_non_decreasing_in_confidence():
+    rng = np.random.default_rng(3)
+    r = rng.normal(0.0, 0.01, 5000)
+    r[::100] -= 0.04
+    alphas = np.linspace(0.20, 0.001, 45)
+    var = [parametric_var(r, float(a), modified=True) for a in alphas]
+    assert np.all(np.diff(var) >= 0.0)
+    assert var[0] > 0

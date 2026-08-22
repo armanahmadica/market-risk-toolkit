@@ -29,6 +29,29 @@ def _as_return_array(returns) -> np.ndarray:
     return r
 
 
+def _cornish_fisher_is_monotone(s: float, k: float) -> bool:
+    """Maillard (2012) domain-of-validity test for the Cornish-Fisher map.
+
+    The expansion is a quantile function only where it is increasing in z,
+    that is where
+
+        dz_cf/dz = 1 + z S / 3 + (3 z^2 - 3) K / 24 - (6 z^2 - 5) S^2 / 36
+
+    stays positive. That derivative is a quadratic in z whose coefficients
+    depend only on S and K, so the condition reduces to a test on its
+    leading coefficient and discriminant and does not depend on alpha.
+    """
+    a = k / 8.0 - s**2 / 6.0
+    b = s / 3.0
+    c = 1.0 - k / 8.0 + 5.0 * s**2 / 36.0
+    if a <= 0.0:
+        # Opening downward, or linear in z: the derivative turns negative
+        # somewhere unless the z terms vanish entirely, which is the
+        # normal case S = K = 0.
+        return a == 0.0 and b == 0.0 and c > 0.0
+    return b**2 - 4.0 * a * c < 0.0
+
+
 def historical_var(returns, alpha: float = 0.05) -> float:
     """Historical simulation VaR: the empirical alpha-quantile of returns.
 
@@ -68,6 +91,10 @@ def parametric_var(returns, alpha: float = 0.05, modified: bool = False) -> floa
         z_cf = z + (z^2 - 1) S / 6 + (z^3 - 3 z) K / 24
                  - (2 z^3 - 5 z) S^2 / 36
 
+    The expansion only has a finite region of (S, K) in which it is a
+    valid quantile function; outside it the modified VaR is raised as a
+    ValueError rather than returned. See :func:`_cornish_fisher_is_monotone`.
+
     Parameters
     ----------
     returns : array_like
@@ -81,6 +108,12 @@ def parametric_var(returns, alpha: float = 0.05, modified: bool = False) -> floa
     -------
     float
         VaR as a positive loss fraction.
+
+    Raises
+    ------
+    ValueError
+        If ``modified`` is True and the sample skewness and kurtosis put
+        the expansion outside its domain of validity.
     """
     r = _as_return_array(returns)
     _validate_alpha(alpha)
@@ -90,6 +123,19 @@ def parametric_var(returns, alpha: float = 0.05, modified: bool = False) -> floa
     if modified:
         s = stats.skew(r)
         k = stats.kurtosis(r)  # Fisher definition: excess kurtosis, 0 under normality
+        # Applied unconditionally the polynomial stops being monotone once the
+        # sample is skewed and fat-tailed enough, and then it is not a quantile
+        # function at all: VaR starts falling as confidence rises, and a single
+        # crash day in a two-year window is enough to push the 90% figure below
+        # zero, i.e. a "loss" that is a gain. Refusing beats returning a number
+        # that silently violates this module's positive-loss convention.
+        if not _cornish_fisher_is_monotone(s, k):
+            raise ValueError(
+                f"Cornish-Fisher expansion is outside its domain of validity for "
+                f"skewness {s:.3f} and excess kurtosis {k:.3f}: the expansion is "
+                f"not monotone there, so it does not define a quantile. Use "
+                f"modified=False, or historical_var, for a sample this heavy-tailed."
+            )
         z = (
             z
             + (z**2 - 1.0) * s / 6.0

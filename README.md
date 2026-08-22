@@ -63,7 +63,7 @@ A fuller demonstration lives in `examples/var_backtest_demo.py`: a synthetic cal
 - Kupiec POF: breaches at exactly the expected rate give LR near 0 and p-value above 0.05; three times the expected rate over 1000 days is rejected
 - Basel traffic-light boundaries at 250 days and 99%: 4 breaches green, 5 and 9 yellow, 10 red
 - Christoffersen independence rejects a clustered breach run and accepts evenly scattered breaches
-- Cornish-Fisher modified VaR exceeds normal VaR on a negatively skewed, fat-tailed sample
+- Cornish-Fisher modified VaR exceeds normal VaR on a negatively skewed, fat-tailed sample, stays non-decreasing in confidence across a 45-point alpha sweep, and refuses a sample whose skew and kurtosis put the expansion outside its Maillard domain of validity rather than returning a negative "loss"
 - Drawdown series, max drawdown, and longest underwater stretch match hand-computed values, including a run that never recovers
 
 ## Roadmap

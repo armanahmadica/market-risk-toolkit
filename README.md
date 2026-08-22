@@ -22,8 +22,19 @@ Under a correct model LR is asymptotically chi-square with 1 degree of freedom, 
 
 ## Install and test
 
+Python 3.10 or newer; numpy and scipy are the only runtime dependencies.
+
 ```bash
-uv venv --python 3.12 .venv
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q
+```
+
+If you have [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, the same thing in two lines:
+
+```bash
+uv venv .venv
 uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/python -m pytest -q
 ```
